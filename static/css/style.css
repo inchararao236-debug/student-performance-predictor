@@ -749,7 +749,94 @@ body {
   color: var(--text-primary);
 }
 
-/* 11. Disclaimer & Footer */
+/* 11. Prediction History Table Card */
+.history-card {
+  margin-top: 1.5rem;
+}
+
+.history-header {
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.card-icon-history {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.btn-sm {
+  padding: 0.48rem 0.9rem;
+  font-size: 0.84rem;
+}
+
+.history-empty {
+  text-align: center;
+  padding: 2rem 1rem;
+  background-color: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+  font-size: 0.88rem;
+}
+
+.history-table thead {
+  background-color: var(--bg-subtle);
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.78rem 0.95rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.history-table th {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.history-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.history-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.history-id {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.history-marks {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.history-date {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* 12. Disclaimer & Footer */
 .disclaimer-box {
   margin-top: 1.5rem;
   display: flex;
@@ -787,7 +874,7 @@ body {
   flex-wrap: wrap;
 }
 
-/* 12. Responsive Breakpoints (Tablets & Mobile) */
+/* 13. Responsive Breakpoints (Tablets & Mobile) */
 @media (max-width: 900px) {
   .dashboard-grid {
     grid-template-columns: 1fr;

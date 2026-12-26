@@ -27,9 +27,9 @@
         </div>
       </div>
 
-      <span class="status-pill" id="phase-badge" title="Connected to Flask Backend">
+      <span class="status-pill" id="phase-badge" title="Connected to Flask API and SQLite Database">
         <span class="status-dot"></span>
-        Phase 7 &middot; Live API
+        Phase 8 &middot; Live + SQLite
       </span>
     </div>
   </header>
@@ -384,6 +384,74 @@
           </div>
         </div>
       </article>
+    </section>
+
+    <!-- Prediction History Section (SQLite records, newest first) -->
+    <section class="card history-card" aria-labelledby="history-heading">
+      <div class="card-header history-header">
+        <div class="card-title-group">
+          <span class="card-icon card-icon-history" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 15"></polyline>
+            </svg>
+          </span>
+          <div>
+            <h3 id="history-heading">Prediction History</h3>
+            <p class="card-subtitle" id="history-count">Saved predictions stored in SQLite (newest first)</p>
+          </div>
+        </div>
+
+        <button type="button" id="refresh-history-btn" class="btn btn-secondary btn-sm">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Refresh History</span>
+        </button>
+      </div>
+
+      <!-- History Error Banner -->
+      <div id="history-error" class="alert alert-error hidden" role="alert">
+        <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <div>
+          <strong>Could not load prediction history</strong>
+          <p id="history-error-text">Please check that the Flask server is running and try again.</p>
+        </div>
+      </div>
+
+      <!-- Empty History State -->
+      <div id="history-empty" class="history-empty hidden">
+        <p>
+          <strong>No prediction records yet.</strong> Submit the form above to generate
+          your first prediction and save it to SQLite.
+        </p>
+      </div>
+
+      <!-- History Table -->
+      <div id="history-table-wrapper" class="table-wrapper hidden">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Attendance</th>
+              <th>Study Hours</th>
+              <th>Predicted Marks</th>
+              <th>Performance Category</th>
+              <th>Date &amp; Time</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body"></tbody>
+        </table>
+      </div>
     </section>
 
     <!-- Disclaimer Card -->

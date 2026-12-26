@@ -1,18 +1,22 @@
 """
-Phase 7: Flask Backend & Frontend Integration
----------------------------------------------
+Phase 8: SQLite Database Integration
+------------------------------------
 This Flask application loads the pre-trained machine learning model from
-`models/student_performance_model.pkl` and serves both the dashboard and API:
+`models/student_performance_model.pkl`, saves every successful prediction to
+`student_performance.db` (SQLite), and serves both the dashboard and API:
 
-- GET  /        -> Serves the dashboard HTML page (`templates/index.html`)
-- GET  /health  -> JSON health check to confirm the backend and model are ready
-- POST /predict -> Accepts 5 student features as JSON and returns the
-                   predicted final exam marks and performance category
+- GET  /            -> Serves the dashboard HTML page (`templates/index.html`)
+- GET  /health      -> JSON health check to confirm the backend and model are ready
+- POST /predict     -> Predicts final exam marks, saves record in SQLite, returns JSON
+- GET  /history     -> Returns saved prediction history (newest first) as JSON
+- GET  /api/history -> Returns saved prediction history (newest first) as JSON
 
 NOTE: This file does NOT retrain the model.
 """
 
 import math
+import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 import joblib
@@ -22,10 +26,11 @@ from werkzeug.exceptions import BadRequest, HTTPException
 
 
 # ---------------------------------------------------------------------------
-# 1. Configuration and model loading
+# 1. Configuration, model loading, and database initialization
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODEL_PATH = PROJECT_ROOT / "models" / "student_performance_model.pkl"
+DB_PATH = PROJECT_ROOT / "student_performance.db"
 
 # Allowed ranges for each of the 5 required input features.
 # Dictionary format: "feature_name": (minimum_value, maximum_value)
@@ -55,7 +60,110 @@ model = joblib.load(MODEL_PATH)
 
 
 # ---------------------------------------------------------------------------
-# 2. Helper functions
+# 2. SQLite database helpers
+# ---------------------------------------------------------------------------
+def get_db_connection() -> sqlite3.Connection:
+    """Open a connection to the SQLite database with dict-like row access."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    """Create the SQLite database file and predictions table if missing."""
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS predictions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                attendance_percentage REAL NOT NULL,
+                daily_study_hours REAL NOT NULL,
+                previous_semester_marks REAL NOT NULL,
+                internal_assessment_marks REAL NOT NULL,
+                assignment_completion_percentage REAL NOT NULL,
+                predicted_final_marks REAL NOT NULL,
+                performance_category TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def save_prediction(
+    cleaned_input: dict[str, float],
+    predicted_marks: float,
+    category: str,
+) -> tuple[int, str]:
+    """Save one completed prediction record and return (record_id, created_at)."""
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db_connection()
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO predictions (
+                attendance_percentage,
+                daily_study_hours,
+                previous_semester_marks,
+                internal_assessment_marks,
+                assignment_completion_percentage,
+                predicted_final_marks,
+                performance_category,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                cleaned_input["attendance_percentage"],
+                cleaned_input["daily_study_hours"],
+                cleaned_input["previous_semester_marks"],
+                cleaned_input["internal_assessment_marks"],
+                cleaned_input["assignment_completion_percentage"],
+                predicted_marks,
+                category,
+                created_at,
+            ),
+        )
+        conn.commit()
+        return int(cursor.lastrowid), created_at
+    finally:
+        conn.close()
+
+
+def fetch_prediction_history() -> list[dict]:
+    """Fetch all saved prediction records ordered newest first."""
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                id,
+                attendance_percentage,
+                daily_study_hours,
+                previous_semester_marks,
+                internal_assessment_marks,
+                assignment_completion_percentage,
+                predicted_final_marks,
+                performance_category,
+                created_at
+            FROM predictions
+            ORDER BY id DESC
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
+
+# Ensure the database and table exist before handling any requests
+init_db()
+
+
+# ---------------------------------------------------------------------------
+# 3. Helper functions
 # ---------------------------------------------------------------------------
 def get_performance_category(marks: float) -> str:
     """Convert predicted marks (0-100) into a readable performance category."""
@@ -126,7 +234,7 @@ def validate_student_input(data: object) -> tuple[dict | None, list[str]]:
 
 
 # ---------------------------------------------------------------------------
-# 3. API Routes
+# 4. API Routes
 # ---------------------------------------------------------------------------
 @app.route("/", methods=["GET"])
 def home():
@@ -143,10 +251,13 @@ def health():
                 "status": "running",
                 "message": "Student Performance Predictor API is running.",
                 "model_loaded": model is not None,
+                "database_ready": DB_PATH.exists(),
                 "endpoints": {
                     "dashboard": "GET /",
                     "health_check": "GET /health",
                     "predict": "POST /predict",
+                    "history": "GET /history",
+                    "api_history": "GET /api/history",
                 },
                 "required_features": FEATURE_COLUMNS,
             }
@@ -210,12 +321,17 @@ def predict():
     # Assign a readable performance category based on the rounded marks
     category = get_performance_category(predicted_marks)
 
+    # Save the successful prediction into SQLite
+    record_id, created_at = save_prediction(cleaned_input, predicted_marks, category)
+
     return (
         jsonify(
             {
+                "id": record_id,
                 "input": cleaned_input,
                 "predicted_final_exam_marks": predicted_marks,
                 "performance_category": category,
+                "created_at": created_at,
                 "note": "Prediction is based on a model trained on synthetic data.",
             }
         ),
@@ -223,8 +339,38 @@ def predict():
     )
 
 
+@app.route("/history", methods=["GET"])
+def history():
+    """Return saved prediction records in newest-first order as JSON."""
+    records = fetch_prediction_history()
+    return (
+        jsonify(
+            {
+                "count": len(records),
+                "predictions": records,
+            }
+        ),
+        200,
+    )
+
+
+@app.route("/api/history", methods=["GET"])
+def api_history():
+    """API alias returning saved prediction history as JSON (newest first)."""
+    records = fetch_prediction_history()
+    return (
+        jsonify(
+            {
+                "count": len(records),
+                "predictions": records,
+            }
+        ),
+        200,
+    )
+
+
 # ---------------------------------------------------------------------------
-# 4. Global JSON error handlers
+# 5. Global JSON error handlers
 # ---------------------------------------------------------------------------
 @app.errorhandler(404)
 def handle_not_found(_error):
@@ -233,7 +379,10 @@ def handle_not_found(_error):
         jsonify(
             {
                 "error": "Not found",
-                "message": "The requested endpoint does not exist. Use GET /, GET /health, or POST /predict.",
+                "message": (
+                    "The requested endpoint does not exist. Use GET /, "
+                    "GET /health, GET /history, GET /api/history, or POST /predict."
+                ),
             }
         ),
         404,
@@ -247,7 +396,7 @@ def handle_method_not_allowed(_error):
         jsonify(
             {
                 "error": "Method not allowed",
-                "message": "Use GET for '/' and '/health', and POST for '/predict'.",
+                "message": "Use GET for '/', '/health', '/history', '/api/history', and POST for '/predict'.",
             }
         ),
         405,
@@ -281,7 +430,7 @@ def handle_unexpected_error(error):
 
 
 # ---------------------------------------------------------------------------
-# 5. Run the Flask development server
+# 6. Run the Flask development server
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     # debug=False avoids loading the model twice via Flask's auto-reloader.

@@ -91,6 +91,15 @@ const progressBarEl = document.getElementById("score-progress-bar");
 const categoryBadgeEl = document.getElementById("performance-category");
 const resultNoteEl = document.getElementById("result-note");
 
+// Prediction History DOM references (Phase 8 SQLite integration)
+const refreshHistoryBtn = document.getElementById("refresh-history-btn");
+const historyCountEl = document.getElementById("history-count");
+const historyErrorEl = document.getElementById("history-error");
+const historyErrorTextEl = document.getElementById("history-error-text");
+const historyEmptyEl = document.getElementById("history-empty");
+const historyTableWrapperEl = document.getElementById("history-table-wrapper");
+const historyTableBodyEl = document.getElementById("history-table-body");
+
 // Guard flag to prevent sending duplicate requests while one is in flight
 let isSubmitting = false;
 
@@ -403,6 +412,9 @@ form.addEventListener("submit", async (event) => {
 
     // Render the real ML prediction, progress bar, badge, and input summary
     renderResult(validation.values, data);
+
+    // Reload the SQLite prediction history table so the new record appears right away
+    loadPredictionHistory();
   } catch (_networkError) {
     // Runs when Flask is stopped, unreachable, or the network drops
     setFormAlert(
@@ -415,3 +427,108 @@ form.addEventListener("submit", async (event) => {
     setSubmittingState(false);
   }
 });
+
+// ---------------------------------------------------------------------------
+// 7. Prediction History (Phase 8 - SQLite via GET /api/history)
+// ---------------------------------------------------------------------------
+function getCategoryBadgeClass(categoryText) {
+  if (categoryText === "Excellent") return "badge-excellent";
+  if (categoryText === "Good") return "badge-good";
+  if (categoryText === "Average") return "badge-average";
+  if (categoryText === "Needs Improvement") return "badge-needs";
+  return "badge-pending";
+}
+
+function renderHistoryRows(records) {
+  historyTableBodyEl.innerHTML = "";
+
+  if (!Array.isArray(records) || records.length === 0) {
+    historyCountEl.textContent = "0 saved predictions";
+    historyTableWrapperEl.classList.add("hidden");
+    historyEmptyEl.classList.remove("hidden");
+    return;
+  }
+
+  const label = records.length === 1 ? "saved prediction" : "saved predictions";
+  historyCountEl.textContent = `${records.length} ${label} (newest first)`;
+  historyEmptyEl.classList.add("hidden");
+
+  for (const record of records) {
+    const tr = document.createElement("tr");
+
+    // 1. Prediction ID
+    const idTd = document.createElement("td");
+    idTd.className = "history-id";
+    idTd.textContent = `#${record.id}`;
+    tr.appendChild(idTd);
+
+    // 2. Attendance
+    const attendanceTd = document.createElement("td");
+    attendanceTd.textContent = `${Number(record.attendance_percentage)}%`;
+    tr.appendChild(attendanceTd);
+
+    // 3. Daily study hours
+    const hoursTd = document.createElement("td");
+    hoursTd.textContent = `${Number(record.daily_study_hours)} hrs`;
+    tr.appendChild(hoursTd);
+
+    // 4. Predicted final exam marks
+    const marksTd = document.createElement("td");
+    marksTd.className = "history-marks";
+    marksTd.textContent = `${Number(record.predicted_final_marks).toFixed(2)} / 100`;
+    tr.appendChild(marksTd);
+
+    // 5. Performance category badge
+    const categoryTd = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `category-badge ${getCategoryBadgeClass(record.performance_category)}`;
+    badge.textContent = record.performance_category;
+    categoryTd.appendChild(badge);
+    tr.appendChild(categoryTd);
+
+    // 6. Date and time
+    const dateTd = document.createElement("td");
+    dateTd.className = "history-date";
+    dateTd.textContent = record.created_at;
+    tr.appendChild(dateTd);
+
+    historyTableBodyEl.appendChild(tr);
+  }
+
+  historyTableWrapperEl.classList.remove("hidden");
+}
+
+async function loadPredictionHistory() {
+  refreshHistoryBtn.disabled = true;
+  historyErrorEl.classList.add("hidden");
+
+  try {
+    const response = await fetch("/api/history", { method: "GET" });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (_parseError) {
+      data = null;
+    }
+
+    if (!response.ok || !data || !Array.isArray(data.predictions)) {
+      const msg = extractApiErrorMessage(data, response.status);
+      historyErrorTextEl.textContent = msg;
+      historyErrorEl.classList.remove("hidden");
+      return;
+    }
+
+    renderHistoryRows(data.predictions);
+  } catch (_networkError) {
+    historyErrorTextEl.textContent =
+      "Could not connect to the Flask server to load prediction history.";
+    historyErrorEl.classList.remove("hidden");
+  } finally {
+    refreshHistoryBtn.disabled = false;
+  }
+}
+
+refreshHistoryBtn.addEventListener("click", loadPredictionHistory);
+
+// Load existing prediction history automatically when the page opens
+document.addEventListener("DOMContentLoaded", loadPredictionHistory);
