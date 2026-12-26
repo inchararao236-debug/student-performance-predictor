@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Performance Predictor | Academic Analytics Dashboard</title>
+
+  <!-- Flask url_for() resolves static asset paths reliably when served by app.py -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- ==================== Top Navigation Header ==================== -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <!-- Graduation cap icon (inline SVG works offline) -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+            <path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Student Performance Predictor</h1>
+          <p class="brand-subtitle">AI-Powered Final Exam Estimation Dashboard</p>
+        </div>
+      </div>
+
+      <span class="status-pill" id="phase-badge" title="Connected to Flask Backend">
+        <span class="status-dot"></span>
+        Phase 7 &middot; Live API
+      </span>
+    </div>
+  </header>
+
+  <!-- ==================== Main Dashboard Content ==================== -->
+  <main class="container main-content">
+    <!-- Intro Banner -->
+    <section class="intro-section">
+      <div class="intro-text">
+        <h2>Predict Final Exam Marks</h2>
+        <p>
+          Enter a student's academic metrics below to estimate their final exam
+          marks using the trained Machine Learning model. All five fields are required.
+        </p>
+      </div>
+
+      <!-- Quick Performance Scale Reference -->
+      <div class="scale-strip" aria-label="Performance category scale">
+        <div class="scale-item scale-excellent">
+          <span class="scale-range">85&ndash;100</span>
+          <span class="scale-label">Excellent</span>
+        </div>
+        <div class="scale-item scale-good">
+          <span class="scale-range">70&ndash;84.99</span>
+          <span class="scale-label">Good</span>
+        </div>
+        <div class="scale-item scale-average">
+          <span class="scale-range">50&ndash;69.99</span>
+          <span class="scale-label">Average</span>
+        </div>
+        <div class="scale-item scale-needs">
+          <span class="scale-range">&lt; 50</span>
+          <span class="scale-label">Needs Improvement</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two-Column Responsive Dashboard Grid -->
+    <section class="dashboard-grid">
+      <!-- LEFT CARD: Student Input Form -->
+      <article class="card form-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                <path d="M9 14l2 2 4-4"></path>
+              </svg>
+            </span>
+            <div>
+              <h3>Student Academic Details</h3>
+              <p class="card-subtitle">Fill in each score within its valid range</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sample Quick-Fill Buttons (helpful for testing the UI) -->
+        <div class="sample-bar">
+          <span class="sample-label">Quick fill:</span>
+          <button type="button" class="chip-btn" data-sample="high">High Performer</button>
+          <button type="button" class="chip-btn" data-sample="average">Average Student</button>
+          <button type="button" class="chip-btn" data-sample="struggling">Needs Support</button>
+        </div>
+
+        <!-- Global Validation Error Alert (hidden until needed) -->
+        <div id="form-alert" class="alert alert-error hidden" role="alert" aria-live="polite">
+          <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <div>
+            <strong id="form-alert-title">Please fix the highlighted fields</strong>
+            <p id="form-alert-text">Make sure every value is a valid number in range.</p>
+          </div>
+        </div>
+
+        <!-- Prediction Form (novalidate lets our custom JS show clean inline messages) -->
+        <form id="prediction-form" novalidate>
+          <!-- 1. Attendance Percentage -->
+          <div class="form-group" data-field="attendance_percentage">
+            <div class="label-row">
+              <label for="attendance_percentage">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                Attendance Percentage
+              </label>
+              <span class="range-hint">0 &ndash; 100%</span>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="number"
+                id="attendance_percentage"
+                name="attendance_percentage"
+                min="0"
+                max="100"
+                step="0.1"
+                placeholder="e.g., 85.5"
+                inputmode="decimal"
+                required
+              />
+              <span class="input-unit">%</span>
+            </div>
+            <p class="field-error" id="error-attendance_percentage" role="alert"></p>
+          </div>
+
+          <!-- 2. Daily Study Hours -->
+          <div class="form-group" data-field="daily_study_hours">
+            <div class="label-row">
+              <label for="daily_study_hours">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                Daily Study Hours
+              </label>
+              <span class="range-hint">0 &ndash; 12 hrs</span>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="number"
+                id="daily_study_hours"
+                name="daily_study_hours"
+                min="0"
+                max="12"
+                step="0.1"
+                placeholder="e.g., 4.5"
+                inputmode="decimal"
+                required
+              />
+              <span class="input-unit">hrs</span>
+            </div>
+            <p class="field-error" id="error-daily_study_hours" role="alert"></p>
+          </div>
+
+          <!-- 3. Previous Semester Marks -->
+          <div class="form-group" data-field="previous_semester_marks">
+            <div class="label-row">
+              <label for="previous_semester_marks">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                </svg>
+                Previous Semester Marks
+              </label>
+              <span class="range-hint">0 &ndash; 100</span>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="number"
+                id="previous_semester_marks"
+                name="previous_semester_marks"
+                min="0"
+                max="100"
+                step="0.1"
+                placeholder="e.g., 74"
+                inputmode="decimal"
+                required
+              />
+              <span class="input-unit">/100</span>
+            </div>
+            <p class="field-error" id="error-previous_semester_marks" role="alert"></p>
+          </div>
+
+          <!-- 4. Internal Assessment Marks -->
+          <div class="form-group" data-field="internal_assessment_marks">
+            <div class="label-row">
+              <label for="internal_assessment_marks">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+                Internal Assessment Marks
+              </label>
+              <span class="range-hint">0 &ndash; 100</span>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="number"
+                id="internal_assessment_marks"
+                name="internal_assessment_marks"
+                min="0"
+                max="100"
+                step="0.1"
+                placeholder="e.g., 78"
+                inputmode="decimal"
+                required
+              />
+              <span class="input-unit">/100</span>
+            </div>
+            <p class="field-error" id="error-internal_assessment_marks" role="alert"></p>
+          </div>
+
+          <!-- 5. Assignment Completion Percentage -->
+          <div class="form-group" data-field="assignment_completion_percentage">
+            <div class="label-row">
+              <label for="assignment_completion_percentage">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 11 12 14 22 4"></polyline>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+                Assignment Completion Percentage
+              </label>
+              <span class="range-hint">0 &ndash; 100%</span>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="number"
+                id="assignment_completion_percentage"
+                name="assignment_completion_percentage"
+                min="0"
+                max="100"
+                step="0.1"
+                placeholder="e.g., 90"
+                inputmode="decimal"
+                required
+              />
+              <span class="input-unit">%</span>
+            </div>
+            <p class="field-error" id="error-assignment_completion_percentage" role="alert"></p>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="form-actions">
+            <button type="submit" id="predict-btn" class="btn btn-primary">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              <span>Predict Performance</span>
+            </button>
+            <button type="button" id="reset-btn" class="btn btn-secondary">Reset</button>
+          </div>
+        </form>
+      </article>
+
+      <!-- RIGHT CARD: Prediction Result Section -->
+      <article class="card result-card" aria-live="polite">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon card-icon-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+              </svg>
+            </span>
+            <div>
+              <h3>Prediction Report</h3>
+              <p class="card-subtitle">Estimated final exam outcome &amp; input summary</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- State 1: Empty / Ready State -->
+        <div id="result-placeholder" class="state-panel">
+          <div class="placeholder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 8v4l3 2"></path>
+            </svg>
+          </div>
+          <h4>Ready to Estimate</h4>
+          <p>
+            Enter the five academic metrics in the form and click
+            <strong>Predict Performance</strong> to get an estimated final exam
+            score from the backend model.
+          </p>
+        </div>
+
+        <!-- State 2: Loading Indicator -->
+        <div id="result-loading" class="state-panel hidden" role="status">
+          <div class="spinner" aria-hidden="true"></div>
+          <h4>Predicting Final Exam Marks&hellip;</h4>
+          <p>Sending student data to the Flask backend and waiting for the model response.</p>
+        </div>
+
+        <!-- State 3: Result Display Panel -->
+        <div id="result-content" class="result-content hidden">
+          <!-- Predicted Score Highlight Box -->
+          <div class="score-box">
+            <p class="score-caption">Predicted Final Exam Marks</p>
+            <div class="score-value-row">
+              <span id="predicted-marks" class="score-value">--</span>
+              <span class="score-max">/ 100</span>
+            </div>
+
+            <!-- Simple visual progress bar (pure CSS, no chart library) -->
+            <div class="progress-track" aria-hidden="true">
+              <div id="score-progress-bar" class="progress-fill" style="width: 0%;"></div>
+            </div>
+
+            <!-- Performance Category Badge -->
+            <div class="category-row">
+              <span class="category-label">Performance Category:</span>
+              <span id="performance-category" class="category-badge badge-pending">
+                &mdash;
+              </span>
+            </div>
+          </div>
+
+          <!-- Prediction Note -->
+          <div id="preview-notice" class="notice-info">
+            <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <p id="result-note">
+              Prediction is based on a model trained on synthetic data.
+            </p>
+          </div>
+
+          <!-- Input Summary Section -->
+          <div class="summary-section">
+            <h4 class="summary-title">Input Summary</h4>
+            <div class="summary-grid" id="input-summary">
+              <div class="summary-item">
+                <span class="summary-key">Attendance</span>
+                <span class="summary-val" id="summary-attendance_percentage">&mdash;</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-key">Daily Study Hours</span>
+                <span class="summary-val" id="summary-daily_study_hours">&mdash;</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-key">Previous Semester</span>
+                <span class="summary-val" id="summary-previous_semester_marks">&mdash;</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-key">Internal Assessment</span>
+                <span class="summary-val" id="summary-internal_assessment_marks">&mdash;</span>
+              </div>
+              <div class="summary-item summary-item-wide">
+                <span class="summary-key">Assignment Completion</span>
+                <span class="summary-val" id="summary-assignment_completion_percentage">&mdash;</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Disclaimer Card -->
+    <section class="disclaimer-box" aria-label="Synthetic data disclaimer">
+      <svg class="disclaimer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      <p>
+        <strong>Disclaimer:</strong> Predictions produced by this project are
+        <strong>estimates based on synthetic training data</strong> created for
+        educational and demonstration purposes. They should not be used to make
+        real-world academic evaluations or grading decisions.
+      </p>
+    </section>
+  </main>
+
+  <!-- ==================== Footer ==================== -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>Student Performance Predictor &middot; Educational Machine Learning Project</p>
+      <p>Built with HTML, CSS, Vanilla JavaScript &amp; Python</p>
+    </div>
+  </footer>
+
+  <!-- Main JavaScript file (resolved via Flask url_for) -->
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
